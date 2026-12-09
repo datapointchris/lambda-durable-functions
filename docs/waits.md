@@ -688,8 +688,8 @@ runner, `poll_interval`, and driving a callback with `run_async`.
 | [Fan-out](fan-out.md) | `map`, `parallel`, and how a `BatchResult` reports partial failure |
 | [Testing](testing.md) | Driving a wait and a callback through `DurableFunctionTestRunner` |
 | [SDK internals](sdk-internals.md) | Checkpoint mechanics, serialization, and the replay-aware logger |
-| [Typing and tooling](typing-and-tooling.md) | Why basedpyright rejects a concrete context in `with_retry` |
-| [Reference](reference.md) | Every config dataclass and its fields |
+| [Typing and tooling](typing-and-tooling.md) | Why basedpyright reports a missing parameter and mypy stays silent |
+| [Reference](reference.md) | Every config dataclass and its fields, and why `with_retry` rejects a concrete context |
 | [Overview](index.md) | The example, and what the whole site covers |
 
 External references:

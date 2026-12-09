@@ -652,8 +652,8 @@ def test_a_step_inside_a_map_iteration_is_unreachable_with_get_step(scoring):
 ```
 
 Prefer `ContextOperation.get_step(name)` over indexing `child_operations`: basedpyright rejects
-`.attempt` on a bare `Operation`, and `get_step` casts to `StepOperation`. [Typing and
-tooling](typing-and-tooling.md) covers why.
+`.attempt` on a bare `Operation`, and `get_step` casts to `StepOperation`. [The typed accessors
+are casts, not checks](testing.md#the-typed-accessors-are-casts-not-checks) covers why.
 
 ## An iteration returns a pointer, because the whole `BatchResult` is one checkpoint
 

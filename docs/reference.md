@@ -87,7 +87,8 @@ execution_context: ExecutionContext          # attribute, not a method
     `run_in_child_context`, `map`, `parallel`, `wait` and `create_callback` — no
     `wait_for_condition`, no `invoke`, no `is_replaying`, no `execution_context`. `with_retry`
     types its callable against the Protocol, so a block annotated with the concrete class fails
-    basedpyright. See [typing-and-tooling.md](typing-and-tooling.md).
+    basedpyright. `flaky_api_sync` annotates its block with the Protocol, imported as
+    `DurableContextInterface`.
 
 ## Config dataclasses are all frozen, and nearly every field has a default
 
