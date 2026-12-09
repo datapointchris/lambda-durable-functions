@@ -214,7 +214,9 @@ handler.py   lambda_handler                               layer 3: a runner
 ```
 
 Most assertions belong in layer one. `tests/test_logic.py` runs in hundredths of a second with no
-fakes and no runtime, and every example in this repository puts its real decisions there:
+fakes and no runtime. Every example but `nested_payloads` puts its real decisions in a pure
+`logic.py`. `nested_payloads` has no `logic.py`. Its two decisions sit beside their handlers:
+`status_for` in `minimal_handler.py` and `merge` in `handler.py`. The landing-zone layer-one tests:
 
 ```python
 """Layer 1: pure logic, no SDK, no runner, no fakes."""
