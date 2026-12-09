@@ -409,8 +409,11 @@ def saga_clients(monkeypatch):
 | `error` | `ErrorObject` or `None` | `.message`, `.type`, `.data`, `.stack_trace` |
 
 `OperationPayload` is a `TypeAlias` for `str`. So `result.result` is a string or `None`, and
-basedpyright rejects `json.loads(result.result)` until it is narrowed. Every test module in this
-repository carries the same helper rather than sprinkling asserts:
+basedpyright rejects `json.loads(result.result)` until it is narrowed. Six test modules carry the
+same helper rather than sprinkling asserts: `test_approval_gate.py`, `test_batch_scoring.py`,
+`test_flaky_api_sync.py`, `test_handler.py`, `test_order_saga.py` and `test_pipeline_chain.py`.
+`test_replay.py`, `test_minimal_payloads.py` and `test_nested_payloads.py` narrow inline with
+`assert result.result is not None` instead. The helper:
 
 ```python
 def payload(result) -> dict:
