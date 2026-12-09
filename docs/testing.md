@@ -1135,9 +1135,11 @@ The six guards in this repository, and the function each one wraps:
 | `tests/test_flaky_api_sync.py` | `build_export_poll_strategy` | `assert len(entries) > 1` |
 | `tests/test_pipeline_chain.py` | `run_date_from_event` | `assert len(entries) > 1` |
 
-Five of the six wrap a function called **before** the first durable operation, so the count rises
-on every invocation and `> 1` is the assertion. That is the stronger form, and it is the one to
-copy. The landing-zone guard is weaker on purpose: `is_quiet` runs inside the settle poll rather
+Four of the six wrap a function called **before** the first durable operation: `order_saga`,
+`batch_scoring`, `approval_gate` and `pipeline_chain`. Their count rises on every invocation, and
+`> 1` is the assertion. That is the stronger form, and it is the one to copy. `flaky_api_sync`
+wraps `build_export_poll_strategy`, which runs after the `request_export` step. Its count rises only
+on the invocations that get past that step. The landing-zone guard is weaker on purpose: `is_quiet` runs inside the settle poll rather
 than at the top of the body, so the only thing it can prove is that the poll ran at all.
 
 ### Durations are module constants so tests can shrink them
