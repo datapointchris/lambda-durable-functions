@@ -88,15 +88,17 @@ log from. It also carries no `_original_name`, so the `name=` argument is not op
 
 ### A nested `def` is what this repo uses
 
-Every step in this repository is a nested `def` inside the handler body. Two reasons, and the first
-is the one that decides it.
+Every step in this repository is a nested `def`, and most sit inside the handler body. The exception
+is `pipeline_chain`. Its four extract steps sit inside the module-level branch functions
+`extract_orders`, `extract_clickstream`, and `snapshot_branch`, and close over those functions'
+parameters and locals. Two reasons, and the first is the one that decides it.
 
 **A step that logs needs two statements.** The work and the log line are two statements, so a lambda
 cannot express them. Reaching for `@durable_step` to get the second statement drags in the currying
 and the silent no-op above.
 
 **`step_context` arrives as the only parameter, with nothing to thread.** The nested `def` closes
-over the handler's locals directly, so there are no arguments to bind and nothing for the decorator
+over the enclosing function's locals directly, so there are no arguments to bind and nothing for the decorator
 to curry. From `src/order_saga/handler.py`:
 
 ```python
