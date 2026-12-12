@@ -170,7 +170,8 @@ its shape:
   `GetDurableExecutionState`
 
 The leader election reads `AWS_LAMBDA_FUNCTION_NAME` and `AWS_LAMBDA_FUNCTION_VERSION`, which Lambda
-sets itself. Every other example reads its configuration at the top of its `handler.py`, so
-`rg -n os.environ src/<example>/handler.py` lists what it needs.
+sets itself. Every other example reads its configuration at the top of each handler module, so
+`rg -n os.environ src/<example>/` lists what it needs. `nested_payloads` has two handler modules,
+`handler.py` and `minimal_handler.py`, and they read different variables.
 
 None of the examples is verified against a deployed function.
