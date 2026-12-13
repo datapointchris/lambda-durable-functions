@@ -82,9 +82,12 @@ def test_a_replayed_step_returns_its_checkpoint_rather_than_re_running(clients):
 
 !!! danger "A once-only assertion passes for the wrong reason when no replay happened"
 
-    `assert len(glue.job_runs) == 1` is also true of an execution that never suspended. Every
-    example in this repository therefore carries a guard test that proves the body re-entered.
-    Without it the whole replay section is decoration. The guard is
+    `assert len(glue.job_runs) == 1` is also true of an execution that never suspended. Six of
+    the seven examples therefore carry a guard test that proves the body re-entered. Without it
+    the whole replay section is decoration. `nested_payloads` carries none. Its handlers call
+    only `context.step` and never wait, so its once-only assertions in
+    `tests/test_nested_payloads.py` and `tests/test_minimal_payloads.py` prove nothing about
+    replay. The guard is
     [described in full below](#the-guard-test-is-what-makes-a-once-only-assertion-mean-anything).
 
 ## Four runners ship, and one of them covers almost everything
