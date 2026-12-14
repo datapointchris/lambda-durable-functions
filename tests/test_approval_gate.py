@@ -111,6 +111,7 @@ def test_the_approval_service_is_handed_the_token_it_answers_with(gate):
 
     with gate_runner() as runner:
         execution_arn, callback_id = open_gate(runner, change_event())
+        reviewer_reads_it()
         token = queued_token(sqs)
         runner.send_callback_success(callback_id, approval())
         result = runner.wait_for_result(execution_arn, timeout=30)
