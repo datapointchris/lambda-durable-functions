@@ -108,7 +108,7 @@ read alone.
   discarded. A custom `SerDes` is the fix. `landing_zone` and `nested_payloads` both show one.
 - **The local test runner drops `wait_for_condition` state.** The SDK sends it. The runner discards
   it, so a poll that stops on accumulated state runs forever under test. `landing_zone` decides from
-  what each check just observed instead. `tests/test_harness_limits.py` pins the limit.
+  what each check just observed instead. `docs/testing.md` traces the limit.
 
 ## `docs/` — every claim backed by code here that runs, and by the SDK's shipped source
 

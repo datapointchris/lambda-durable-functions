@@ -173,9 +173,8 @@ Measured against SDK 1.7.0: **nothing in the package raises it, and nothing in t
 testing package raises it either.** It is a defined type with no throw site. There is no
 determinism checker.
 
-So the failure has to be measured directly. This probe follows the shape of
-`tests/test_harness_limits.py` — a small `@durable_execution` handler driven through the runner —
-and inserts one extra step ahead of an already-checkpointed one on the second body pass:
+So the failure has to be measured directly. This probe is a small `@durable_execution` handler
+driven through the runner. It inserts one extra step ahead of an already-checkpointed one on the second body pass:
 
 ```python
 """Insert an operation ahead of a checkpointed one on replay and see what happens."""

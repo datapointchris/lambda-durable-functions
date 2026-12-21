@@ -55,7 +55,7 @@ def wait(self, duration: Duration, name: str | None = None) -> None:
         raise ValidationError(msg)
 ```
 
-The example in `tests/test_harness_limits.py` is the minimal shape:
+The minimal shape:
 
 ```python
 @durable_execution
@@ -305,8 +305,8 @@ strategy saw : [({'polls': 1}, 1), ({'polls': 1}, 2), ({'polls': 1}, 3)]
 ```
 
 `attempt` advances correctly. The state does not. The mechanism is a harness bug rather than an SDK
-bug, and [Testing](testing.md) traces it through the in-memory step processor;
-`tests/test_harness_limits.py` pins it as a strict `xfail` so it flips green when fixed.
+bug, and [Testing](testing.md) traces it through the in-memory step processor. Re-measure it when
+the testing package's pin moves.
 
 !!! danger "Never write a stop condition that depends on accumulated state"
     A poll that stops when a running tally crosses a threshold never terminates in the local

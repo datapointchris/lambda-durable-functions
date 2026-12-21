@@ -1250,18 +1250,13 @@ def test_an_interrupted_charge_is_refunded_rather_than_re_attempted(saga_clients
 Neither test flips `CHARGE_SEMANTICS` to the default. What the default does on replay is the SDK's
 behavior, and [Steps](steps.md) records it.
 
-### Pin a harness limit as an executable test
-
-A limit written in a comment rots. A limit written as a test tells you the day it stops being
-true. `tests/test_harness_limits.py` says so in its docstring.
-
-Use `@pytest.mark.xfail(strict=True)` when the assertion is what you *want* to be true, so the day
-the harness fixes it the suite fails loudly rather than staying quietly wrong.
-
 ## Two harness limits shape how every test here is written
 
 Both are properties of testing 1.2.1 rather than of the SDK, and both decide how the rest of the
-suite is written. `tests/test_harness_limits.py` asserts them rather than describing them.
+suite is written. The suite tests the examples, so it carries no test of either limit. Each is
+recorded below as a measurement against 1.2.1. Re-measure both when the testing package's pin moves.
+
+The probe that measured the first limit is a small handler driven through the runner:
 
 ### `wait_for_condition` polling state is dropped on every retry
 
@@ -1337,27 +1332,6 @@ that override.
     A counter, a running total, a "seen this before" set — all of them stay at their initial value,
     so the strategy never stops polling and the execution runs to its timeout.
 
-The test that pins it is marked `strict=True`, so the day the harness reads the payload the suite
-turns red and the limit gets deleted:
-
-```python
-@pytest.mark.xfail(
-    reason=(
-        'testing 1.2.1 drops wait_for_condition polling state. The SDK sends the '
-        'serialized state as OperationUpdate.payload on RETRY; the in-memory step '
-        'processor never reads it and copies the previous step_details.result, '
-        'which is None. Every check therefore receives initial_state.'
-    ),
-    strict=True,
-)
-def test_wait_for_condition_threads_state_between_attempts():
-    SEEN.clear()
-    with DurableFunctionTestRunner(counting_handler) as runner:
-        runner.run(input='{}', timeout=15)
-
-    assert [s['n'] for s in SEEN] == [0, 1, 2]
-```
-
 `landing_zone` sidesteps this by design rather than working around it. Settle detection reads the
 newest object's own timestamp and compares it with now, so an attempt needs no memory of the one
 before it. Comparing successive listings would have been the obvious implementation and would have
@@ -1373,21 +1347,13 @@ There is no time skipping in 1.2.1. `SkipClock` and a `skip_time` flag exist on 
 released.
 
 ```python
-def test_a_modeled_wait_costs_real_wall_clock_time():
-    """No SkipClock in 1.2.1, so handler durations have to be injectable."""
-
-    @durable_execution
-    def waits(_event: dict, context: DurableContext) -> str:
-        context.wait(Duration.from_seconds(3), name='long')
-        return 'done'
-
-    start = time.monotonic()
-    with DurableFunctionTestRunner(waits) as runner:
-        runner.run(input='{}', timeout=30)
-    assert time.monotonic() - start >= 3
+@durable_execution
+def waits(_event: dict, context: DurableContext) -> str:
+    context.wait(Duration.from_seconds(10), name='long')
+    return 'done'
 ```
 
-Measured with a ten-second wait:
+Measured, timing `runner.run` on that handler:
 
 ```text
 modeled 10s wait took 10.31s wall clock -> InvocationStatus.SUCCEEDED
@@ -1525,9 +1491,7 @@ what makes both `from landing_zone import handler` and `from conftest import s3_
 no packaging gymnastics.
 
 The suite takes a little over two minutes, and almost all of that is real waiting — modeled
-durations, retry backoffs, and the runner's own poll interval. There is one xfail: the
-`wait_for_condition` state limit above. It is `strict`, so it turns into a failure the day the
-harness fixes it.
+durations, retry backoffs, and the runner's own poll interval.
 
 ## Further reading
 
