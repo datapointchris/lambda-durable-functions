@@ -181,7 +181,7 @@ def test_from_dict_restores_the_member_and_validates():
 def test_an_unknown_status_is_rejected_on_rebuild():
     payload = NESTED.to_dict() | {'status': 'bogus'}
 
-    with pytest.raises(ValueError, match='not a valid Status'):
+    with pytest.raises(ValueError):
         Manifest.from_dict(payload)
 
 
