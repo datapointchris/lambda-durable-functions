@@ -18,9 +18,7 @@ from approval_gate.logic import classify_gate_failure
 from approval_gate.logic import parse_change_request
 from approval_gate.logic import parse_decision
 from approval_gate.logic import review_outcome_item
-from conftest_approval_gate import CALLBACK_OPERATION_NAME
 from conftest_approval_gate import GATE_CONTEXT_NAME
-from conftest_approval_gate import SUBMITTER_STEP_NAME
 from conftest_approval_gate import approval
 from conftest_approval_gate import audit_row
 from conftest_approval_gate import beat_for
@@ -214,9 +212,8 @@ def test_the_handler_body_really_does_re_enter(gate, monkeypatch):
     assert len(entries) > 1, 'the body ran once, so nothing was replayed'
 
 
-def test_the_gate_decomposes_into_a_callback_and_a_submitter_step(gate):
-    """`wait_for_callback` is a child context holding two operations, which is why
-    the runner is asked for '<name> create callback id' rather than '<name>'."""
+def test_the_change_is_applied_and_recorded_only_after_the_review(gate):
+    """The review is one operation to the handler, and the two steps follow it."""
     _sqs, _sfn, _dynamodb = gate
 
     with gate_runner() as runner:
@@ -225,8 +222,3 @@ def test_the_gate_decomposes_into_a_callback_and_a_submitter_step(gate):
         result = runner.wait_for_result(execution_arn, timeout=30)
 
     assert [op.name for op in result.operations] == [GATE_CONTEXT_NAME, 'apply_change', 'record_outcome']
-    gate_context = result.get_context(GATE_CONTEXT_NAME)
-    assert [op.name for op in gate_context.child_operations] == [
-        CALLBACK_OPERATION_NAME,
-        SUBMITTER_STEP_NAME,
-    ]

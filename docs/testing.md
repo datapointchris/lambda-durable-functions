@@ -760,15 +760,14 @@ called `review` and puts two operations inside it: a `CallbackOperation` named
 CALLBACK_OPERATION_NAME = 'review create callback id'
 
 GATE_CONTEXT_NAME = 'review'
-SUBMITTER_STEP_NAME = 'review submitter'
 ```
 
-The decomposition is asserted rather than described:
+The suffix belongs to the SDK, so the tests use it to find the token and assert nothing about it.
+They assert the order the handler decides, where the review comes before the change is applied:
 
 ```python
-def test_the_gate_decomposes_into_a_callback_and_a_submitter_step(gate):
-    """`wait_for_callback` is a child context holding two operations, which is why
-    the runner is asked for '<name> create callback id' rather than '<name>'."""
+def test_the_change_is_applied_and_recorded_only_after_the_review(gate):
+    """The review is one operation to the handler, and the two steps follow it."""
     _sqs, _sfn, _dynamodb = gate
 
     with gate_runner() as runner:
@@ -777,12 +776,9 @@ def test_the_gate_decomposes_into_a_callback_and_a_submitter_step(gate):
         result = runner.wait_for_result(execution_arn, timeout=30)
 
     assert [op.name for op in result.operations] == [GATE_CONTEXT_NAME, 'apply_change', 'record_outcome']
-    gate_context = result.get_context(GATE_CONTEXT_NAME)
-    assert [op.name for op in gate_context.child_operations] == [
-        CALLBACK_OPERATION_NAME,
-        SUBMITTER_STEP_NAME,
-    ]
 ```
+
+[Waits](waits.md) shows the whole tree `wait_for_callback` builds, measured against SDK 1.7.0.
 
 !!! danger "The wrong name does not error — it hangs, then raises `TimeoutError`"
 

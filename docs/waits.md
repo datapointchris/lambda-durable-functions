@@ -501,24 +501,20 @@ context.step(func=submitter_step, name=f"{name_with_space}submitter", config=ste
 return callback.result()
 ```
 
-So `wait_for_callback(name='review')` produces the tree `tests/test_approval_gate.py` asserts:
+So `wait_for_callback(name='review')` in the approval gate produces this tree, measured against
+SDK 1.7.0:
 
-```python
-assert [op.name for op in result.operations] == [GATE_CONTEXT_NAME, 'apply_change', 'record_outcome']
-gate_context = result.get_context(GATE_CONTEXT_NAME)
-assert [op.name for op in gate_context.child_operations] == [
-    CALLBACK_OPERATION_NAME,
-    SUBMITTER_STEP_NAME,
-]
+```text
+review                          ContextOperation
+├── review create callback id   CallbackOperation
+└── review submitter            StepOperation
+apply_change                    StepOperation
+record_outcome                  StepOperation
 ```
 
-with those constants defined as the measured names:
-
-```python
-CALLBACK_OPERATION_NAME = 'review create callback id'
-GATE_CONTEXT_NAME = 'review'
-SUBMITTER_STEP_NAME = 'review submitter'
-```
+The suffixes are the SDK's, formatted inline with no constant to import. The approval gate's tests
+assert only the top level, where the review precedes `apply_change` and `record_outcome`. They name
+the callback operation only to find its token.
 
 !!! warning "`runner.wait_for_callback` matches the callback operation, not the name you passed"
     Asking the runner for `'review'` returns `None` forever and the call raises `TimeoutError` after
