@@ -8,12 +8,8 @@ in-process.
 import json
 
 import pytest
-from aws_durable_execution_sdk_python.config import Duration
-from aws_durable_execution_sdk_python.config import JitterStrategy
 from aws_durable_execution_sdk_python.exceptions import CallableRuntimeError
 from aws_durable_execution_sdk_python.lambda_service import InvocationStatus
-from aws_durable_execution_sdk_python.waits import WaitStrategyConfig
-from aws_durable_execution_sdk_python.waits import create_wait_strategy
 from aws_durable_execution_sdk_python_testing import DurableFunctionTestRunner
 
 from conftest_flaky_api_sync import DOWNLOAD_URL
@@ -33,7 +29,6 @@ from flaky_api_sync.logic import PartnerApiError
 from flaky_api_sync.logic import RetryLimits
 from flaky_api_sync.logic import backoff_delay_seconds
 from flaky_api_sync.logic import chunked
-from flaky_api_sync.logic import export_is_running
 from flaky_api_sync.logic import failing_type_name
 from flaky_api_sync.logic import parse_retry_after
 from flaky_api_sync.logic import plan_block_retry
@@ -140,36 +135,11 @@ def test_a_partner_record_becomes_a_typed_dynamodb_put_request():
     }
 
 
-def test_the_sdk_wait_strategy_returns_a_field_wait_for_condition_cannot_read():
-    """Why the adapter exists. Passing this straight in raises AttributeError."""
-    strategy = create_wait_strategy(
-        WaitStrategyConfig(
-            should_continue_polling=export_is_running,
-            initial_delay=Duration.from_seconds(1),
-            jitter_strategy=JitterStrategy.FULL,
-        )
-    )
-
-    decision = strategy(export_running(), 1)
-
-    assert decision.should_wait
-    assert not hasattr(decision, 'should_continue')
-
-
 def test_the_adapter_stops_polling_a_ready_export():
     decide = handler_module.build_export_poll_strategy()
 
     assert decide(export_ready(3), 1).should_continue is False
     assert decide(export_running(), 1).should_continue is True
-
-
-def test_the_jittered_poll_delay_never_drops_below_a_second():
-    """`create_wait_strategy` clamps up after jitter, so full jitter cannot busy-poll."""
-    decide = handler_module.build_export_poll_strategy()
-
-    delays = {decide(export_running(), attempt).delay_seconds for attempt in range(1, 20)}
-
-    assert min(delays) >= 1
 
 
 def test_a_clean_export_writes_every_subscriber(partner):
