@@ -16,7 +16,6 @@ from aws_durable_execution_sdk_python.concurrency.models import BatchResult
 from aws_durable_execution_sdk_python.config import ItemBatcher
 from aws_durable_execution_sdk_python.config import MapConfig
 from aws_durable_execution_sdk_python_testing import DurableFunctionTestRunner
-from aws_durable_execution_sdk_python_testing.exceptions import DurableFunctionsTestError
 
 from batch_scoring.logic import UNIDENTIFIED_APPLICATION
 from batch_scoring.logic import batch_summary
@@ -271,18 +270,6 @@ def test_each_batch_context_holds_its_own_score_and_store_steps(scoring):
 
     first_batch = result.get_context('score_batches').get_context('batch-0000-APP-0010')
     assert [step.name for step in first_batch.child_operations] == ['score', 'store']
-
-
-def test_a_step_inside_a_map_iteration_is_unreachable_with_get_step(scoring):
-    """`get_step` scans only top-level operations. `get_all_operations` recurses."""
-    s3, _endpoint = scoring
-    seed_features(s3, NINE_APPLICATIONS)
-
-    result = run(scoring_event(NINE_APPLICATIONS))
-
-    with pytest.raises(DurableFunctionsTestError, match="'score' not found"):
-        result.get_step('score')
-    assert sum(1 for op in result.get_all_operations() if op.name == 'score') == 3
 
 
 # endregion

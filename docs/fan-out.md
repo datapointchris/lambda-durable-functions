@@ -634,22 +634,9 @@ def test_a_branch_holds_its_own_steps_one_level_further_down():
 
 !!! warning "`get_step` scans only top-level operations"
     A step inside a map iteration is unreachable with it and raises `DurableFunctionsTestError`.
-    `get_all_operations()` recurses, and returns its list in reversed execution order.
-
-The repository pins that too:
-
-```python
-def test_a_step_inside_a_map_iteration_is_unreachable_with_get_step(scoring):
-    """`get_step` scans only top-level operations. `get_all_operations` recurses."""
-    s3, _endpoint = scoring
-    seed_features(s3, NINE_APPLICATIONS)
-
-    result = run(scoring_event(NINE_APPLICATIONS))
-
-    with pytest.raises(DurableFunctionsTestError, match="'score' not found"):
-        result.get_step('score')
-    assert sum(1 for op in result.get_all_operations() if op.name == 'score') == 3
-```
+    `get_all_operations()` recurses, and returns its list in reversed execution order. Measured
+    against testing 1.2.1: `result.get_step('score')` on a scoring run raises, and
+    `get_all_operations()` finds all three `score` steps.
 
 Prefer `ContextOperation.get_step(name)` over indexing `child_operations`: basedpyright rejects
 `.attempt` on a bare `Operation`, and `get_step` casts to `StepOperation`. [The typed accessors

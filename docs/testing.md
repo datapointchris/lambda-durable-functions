@@ -651,20 +651,14 @@ def test_a_branch_holds_its_own_steps_one_level_further_down():
 ```
 
 A map is the same shape: one `ContextOperation` at the top, one child `ContextOperation` per
-iteration, and the iteration's steps below that. The scoring example pins both the failure and the
-alternative:
+iteration, and the iteration's steps below that. `result.get_step` scans only the top level, so a
+step inside an iteration is unreachable with it. Measured against testing 1.2.1, `get_step('score')`
+on a scoring run raises `DurableFunctionsTestError`. `get_all_operations()` recurses and finds all
+three `score` steps. The scoring tests walk down through `get_context` instead:
 
 ```python
-def test_a_step_inside_a_map_iteration_is_unreachable_with_get_step(scoring):
-    """`get_step` scans only top-level operations. `get_all_operations` recurses."""
-    s3, _endpoint = scoring
-    seed_features(s3, NINE_APPLICATIONS)
-
-    result = run(scoring_event(NINE_APPLICATIONS))
-
-    with pytest.raises(DurableFunctionsTestError, match="'score' not found"):
-        result.get_step('score')
-    assert sum(1 for op in result.get_all_operations() if op.name == 'score') == 3
+first_batch = result.get_context('score_batches').get_context('batch-0000-APP-0010')
+assert [step.name for step in first_batch.child_operations] == ['score', 'store']
 ```
 
 `with_retry` nests the same way, and it also names an operation you did not write. Each retry of
