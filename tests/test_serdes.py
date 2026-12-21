@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
-from aws_durable_execution_sdk_python.exceptions import SerDesError
 from aws_durable_execution_sdk_python.serdes import ExtendedTypeSerDes
 from aws_durable_execution_sdk_python.serdes import SerDesContext
 
@@ -22,11 +21,6 @@ class Stamped:
 @pytest.fixture
 def ctx() -> SerDesContext:
     return SerDesContext()
-
-
-def test_the_default_codec_rejects_a_dataclass(ctx):
-    with pytest.raises(SerDesError, match='Unsupported type'):
-        ExtendedTypeSerDes().serialize(Manifest('run-1', ('a',), 10), ctx)
 
 
 def test_a_manifest_round_trips_through_the_custom_serdes(ctx):

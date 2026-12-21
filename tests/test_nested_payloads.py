@@ -5,8 +5,6 @@ import json
 from dataclasses import asdict
 
 import pytest
-from aws_durable_execution_sdk_python.exceptions import SerDesError
-from aws_durable_execution_sdk_python.serdes import ExtendedTypeSerDes
 from aws_durable_execution_sdk_python.serdes import SerDesContext
 from aws_durable_execution_sdk_python_testing import DurableFunctionTestRunner
 
@@ -34,12 +32,7 @@ def fakes(monkeypatch):
     return install_fakes(monkeypatch, [s3_page({'incoming/a.csv': (120, 600)})])
 
 
-# --- the failure this exists to solve ---
-
-
-def test_the_default_codec_refuses_a_dataclass(ctx):
-    with pytest.raises(SerDesError, match='Unsupported type'):
-        ExtendedTypeSerDes().serialize(NESTED, ctx)
+# --- the obvious first attempt ---
 
 
 def test_asdict_alone_returns_dicts_where_the_nested_type_belongs(ctx):

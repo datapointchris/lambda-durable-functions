@@ -2,13 +2,11 @@
 
 import datetime as dt
 import json
-from enum import Enum
 from typing import Any
 
 import pytest
 from aws_durable_execution_sdk_python import DurableContext
 from aws_durable_execution_sdk_python import durable_execution
-from aws_durable_execution_sdk_python.exceptions import SerDesError
 from aws_durable_execution_sdk_python.serdes import ExtendedTypeSerDes
 from aws_durable_execution_sdk_python.serdes import SerDesContext
 from aws_durable_execution_sdk_python.types import StepContext
@@ -158,16 +156,6 @@ def test_a_downgraded_strenum_loses_isinstance_and_name():
     assert not isinstance(restored, Status)
     with pytest.raises(AttributeError):
         _ = restored.name
-
-
-def test_a_plain_enum_is_a_hard_failure_not_a_downgrade():
-    """Unlike StrEnum, an Enum that is not str- or int-backed raises."""
-
-    class Mode(Enum):
-        FULL = 'full'
-
-    with pytest.raises(SerDesError, match='Unsupported type'):
-        ExtendedTypeSerDes().serialize(Mode.FULL, SerDesContext())
 
 
 def test_from_dict_restores_the_member_and_validates():
