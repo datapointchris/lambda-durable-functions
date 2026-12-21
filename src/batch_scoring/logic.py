@@ -12,9 +12,14 @@ REQUIRED_FEATURE_FIELDS = (
     'debtToIncome',
     'employmentMonths',
 )
-RISK_BANDS = ('approve', 'refer', 'decline')
-DECLINE_THRESHOLD = 0.66
-REFER_THRESHOLD = 0.33
+# Each risk band and the lowest probability of default it takes, lowest first.
+# risk_band places a probability by these floors, and the band counts key by
+# these names in this order, so a band added here is scored and counted at once.
+RISK_BAND_FLOORS: dict[str, float] = {
+    'approve': 0.0,
+    'refer': 0.33,
+    'decline': 0.66,
+}
 UNIDENTIFIED_APPLICATION = 'unidentified'
 
 
@@ -60,11 +65,13 @@ def partition_scorable(rows: Sequence[dict]) -> tuple[list[dict], tuple[str, ...
 
 
 def risk_band(probability_of_default: float) -> str:
-    if probability_of_default >= DECLINE_THRESHOLD:
-        return 'decline'
-    if probability_of_default >= REFER_THRESHOLD:
-        return 'refer'
-    return 'approve'
+    """The highest band whose floor the probability reaches, else the lowest band."""
+    bands = iter(RISK_BAND_FLOORS.items())
+    band, _ = next(bands)
+    for name, floor in bands:
+        if probability_of_default >= floor:
+            band = name
+    return band
 
 
 def score_rows(rows: Sequence[dict], probabilities: Sequence[float]) -> list[dict]:
@@ -82,7 +89,7 @@ def score_rows(rows: Sequence[dict], probabilities: Sequence[float]) -> list[dic
 
 
 def tally_bands(scored: Sequence[dict]) -> dict[str, int]:
-    counts: dict[str, int] = dict.fromkeys(RISK_BANDS, 0)
+    counts: dict[str, int] = dict.fromkeys(RISK_BAND_FLOORS, 0)
     for row in scored:
         counts[row['band']] += 1
     return counts
@@ -110,7 +117,7 @@ def batch_summary(
 
 def roll_up_batches(summaries: Sequence[dict]) -> dict:
     """Fold the iterations that succeeded into the run-level summary."""
-    bands: dict[str, int] = dict.fromkeys(RISK_BANDS, 0)
+    bands: dict[str, int] = dict.fromkeys(RISK_BAND_FLOORS, 0)
     rejected: list[str] = []
     for summary in summaries:
         for band, count in summary['bands'].items():
