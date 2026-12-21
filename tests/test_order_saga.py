@@ -3,7 +3,6 @@
 import json
 
 import pytest
-from aws_durable_execution_sdk_python.config import StepSemantics
 from aws_durable_execution_sdk_python_testing import DurableFunctionTestRunner
 
 from conftest_order_saga import carrier_outage
@@ -148,23 +147,6 @@ def test_an_interrupted_charge_is_refunded_rather_than_re_attempted(saga_clients
     assert payments.refunds == ['ch_1']
     assert inventory.releases == ['rsv-ord-4417']
     assert shipping.labels == []
-
-
-def test_the_default_semantics_charge_the_card_twice(saga_clients, monkeypatch):
-    """Why the charge step is configured at all.
-
-    The same interruption, with the AT_LEAST_ONCE default, re-enters the step
-    body on replay. A processor that did not dedupe on the idempotency key would
-    take the money a second time.
-    """
-    payments, _inventory, _shipping = saga_clients
-    monkeypatch.setattr(handler_module, 'CHARGE_SEMANTICS', StepSemantics.AT_LEAST_ONCE_PER_RETRY)
-    payments.interrupt_next_charge = True
-
-    result = run(checkout_event())
-
-    assert payload(result)['status'] == 'placed'
-    assert len(payments.charge_attempts) == 2
 
 
 def test_the_reservation_is_written_once_despite_the_replays(saga_clients):

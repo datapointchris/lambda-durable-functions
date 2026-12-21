@@ -377,7 +377,7 @@ of the two. `reserve_stock` above is keyed by order id, so a second reserve writ
 **Use at-most-once when repeating the side effect is worse than failing.** From
 `src/order_saga/handler.py`, the charge step, whose start is checkpointed synchronously so the next
 invocation can recognize an interrupted charge. `CHARGE_SEMANTICS` is a module constant holding
-`StepSemantics.AT_MOST_ONCE_PER_RETRY`, so a test can flip it:
+`StepSemantics.AT_MOST_ONCE_PER_RETRY`:
 
 ```python
         charge_id = stage.step(
@@ -416,8 +416,9 @@ def charge_retry_strategy(error: Exception, attempts_made: int) -> RetryDecision
     return RetryDecision.no_retry()
 ```
 
-The paired tests are the proof, and the second one is what makes the first non-vacuous. From
-`tests/test_order_saga.py`:
+Two tests in `tests/test_order_saga.py` prove it. The first shows the body ran once. The second
+shows the interruption took effect, because the saga refunded the charge rather than placing the
+order:
 
 ```python
 def test_an_interrupted_charge_runs_its_body_exactly_once(saga_clients):
@@ -430,17 +431,22 @@ def test_an_interrupted_charge_runs_its_body_exactly_once(saga_clients):
     assert len(payments.charge_attempts) == 1
 
 
-def test_the_default_semantics_charge_the_card_twice(saga_clients, monkeypatch):
-    """Why the charge step is configured at all."""
-    payments, _inventory, _shipping = saga_clients
-    monkeypatch.setattr(handler_module, 'CHARGE_SEMANTICS', StepSemantics.AT_LEAST_ONCE_PER_RETRY)
+def test_an_interrupted_charge_is_refunded_rather_than_re_attempted(saga_clients):
+    payments, inventory, shipping = saga_clients
     payments.interrupt_next_charge = True
 
     result = run(checkout_event())
 
-    assert payload(result)['status'] == 'placed'
-    assert len(payments.charge_attempts) == 2
+    body = payload(result)
+    assert body['status'] == 'compensated'
+    assert body['refundId'] == 'rf_1'
+    assert payments.refunds == ['ch_1']
+    assert inventory.releases == ['rsv-ord-4417']
+    assert shipping.labels == []
 ```
+
+Under the at-least-once default, the same interruption re-enters the body on replay. A processor
+that did not dedupe on the idempotency key would then take the money a second time.
 
 !!! note "How a lost invocation is simulated, since testing 1.2.1 has no fault injection"
 

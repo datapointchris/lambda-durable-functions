@@ -1228,9 +1228,9 @@ def charge(self, idempotency_key: str, amount_cents: int, currency: str) -> str:
     return charge_id
 ```
 
-That is what makes step semantics testable at all. The paired assertion — same fake, same
-interruption, one line of configuration different — is the only honest demonstration that
-`AT_MOST_ONCE_PER_RETRY` does anything:
+That is what makes step semantics testable at all. One test asserts the charge body ran once. A
+second, with the same interruption, asserts the saga compensated. The compensation is what shows
+the interruption reached the step, so the first test cannot pass vacuously:
 
 ```python
 def test_an_interrupted_charge_runs_its_body_exactly_once(saga_clients):
@@ -1242,16 +1242,19 @@ def test_an_interrupted_charge_runs_its_body_exactly_once(saga_clients):
     assert len(payments.charge_attempts) == 1
 
 
-def test_the_default_semantics_charge_the_card_twice(saga_clients, monkeypatch):
-    payments, _inventory, _shipping = saga_clients
-    monkeypatch.setattr(handler_module, 'CHARGE_SEMANTICS', StepSemantics.AT_LEAST_ONCE_PER_RETRY)
+def test_an_interrupted_charge_is_refunded_rather_than_re_attempted(saga_clients):
+    payments, inventory, shipping = saga_clients
     payments.interrupt_next_charge = True
 
     result = run(checkout_event())
 
-    assert payload(result)['status'] == 'placed'
-    assert len(payments.charge_attempts) == 2
+    body = payload(result)
+    assert body['status'] == 'compensated'
+    assert payments.refunds == ['ch_1']
 ```
+
+Neither test flips `CHARGE_SEMANTICS` to the default. What the default does on replay is the SDK's
+behavior, and [Steps](steps.md) records it.
 
 ### Pin a harness limit as an executable test
 
