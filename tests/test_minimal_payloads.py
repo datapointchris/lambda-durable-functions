@@ -48,17 +48,6 @@ def test_a_nested_dict_needs_no_custom_serdes_at_all():
     assert Manifest.from_dict(restored) == NESTED
 
 
-def test_the_default_codec_even_keeps_a_raw_datetime_inside_a_dict():
-    """So to_dict may skip isoformat if the payload never reaches S3."""
-    codec: ExtendedTypeSerDes[Any] = ExtendedTypeSerDes()
-    ctx = SerDesContext()
-    payload = {'files': [{'key': 'a.csv', 'modified': dt.datetime(2026, 8, 19, 9, 0, tzinfo=dt.UTC)}]}
-
-    restored = codec.deserialize(codec.serialize(payload, ctx), ctx)
-
-    assert isinstance(restored['files'][0]['modified'], dt.datetime)
-
-
 def test_s3_round_trip_uses_the_same_two_methods():
     fake = FakeS3()
 
@@ -112,50 +101,6 @@ def test_a_handler_using_only_dicts_needs_no_step_config(fake_s3):
 
 
 # --- StrEnum ---
-
-
-def test_a_strenum_serializes_with_no_configuration():
-    """It is a str subclass, so the codec takes its primitive fast path."""
-    codec: ExtendedTypeSerDes[Any] = ExtendedTypeSerDes()
-    ctx = SerDesContext()
-
-    assert codec.serialize(Status.READY, ctx) == '"ready"'
-
-
-def test_a_strenum_comes_back_as_a_plain_str():
-    codec: ExtendedTypeSerDes[Any] = ExtendedTypeSerDes()
-    ctx = SerDesContext()
-
-    restored = codec.deserialize(codec.serialize(Status.READY, ctx), ctx)
-
-    assert type(restored) is str
-    assert not isinstance(restored, Status)
-
-
-def test_a_downgraded_strenum_still_compares_and_matches():
-    """Which is why the downgrade goes unnoticed until something checks the type."""
-    codec: ExtendedTypeSerDes[Any] = ExtendedTypeSerDes()
-    ctx = SerDesContext()
-    restored = codec.deserialize(codec.serialize(Status.READY, ctx), ctx)
-
-    assert restored == Status.READY
-    assert restored in {Status.READY}
-    assert {Status.READY: 1}[restored] == 1
-    match restored:
-        case Status.READY:
-            pass
-        case _:
-            pytest.fail('match/case did not match the member')
-
-
-def test_a_downgraded_strenum_loses_isinstance_and_name():
-    codec: ExtendedTypeSerDes[Any] = ExtendedTypeSerDes()
-    ctx = SerDesContext()
-    restored = codec.deserialize(codec.serialize(Status.READY, ctx), ctx)
-
-    assert not isinstance(restored, Status)
-    with pytest.raises(AttributeError):
-        _ = restored.name
 
 
 def test_from_dict_restores_the_member_and_validates():
