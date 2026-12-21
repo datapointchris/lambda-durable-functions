@@ -1253,27 +1253,7 @@ behavior, and [Steps](steps.md) records it.
 ### Pin a harness limit as an executable test
 
 A limit written in a comment rots. A limit written as a test tells you the day it stops being
-true. `tests/test_harness_limits.py` says so in its docstring, and the batch-scoring suite pins an
-SDK limit the same way:
-
-```python
-def test_item_batcher_does_not_group_anything_in_sdk_1_7_0():
-    """`MapConfig.item_batcher` is accepted and never read.
-
-    `map_handler` builds one executable per input and `MapExecutor.execute_item`
-    passes the raw item, so a batch size of 2 over 4 items still yields 4
-    iterations of `str`. Nothing in the SDK constructs the `BatchedInput` its own
-    map signature offers, which is why the handler groups before the map.
-    """
-    OBSERVED_ITEMS.clear()
-    with DurableFunctionTestRunner(batcher_probe) as runner:
-        result = runner.run(input=json.dumps({'items': ['a', 'b', 'c', 'd']}), timeout=30)
-
-    assert result.result is not None
-    assert json.loads(result.result)['iterations'] == 4
-    assert [item['type'] for item in OBSERVED_ITEMS] == ['str'] * 4
-    assert sorted(item['item'] for item in OBSERVED_ITEMS) == ['a', 'b', 'c', 'd']
-```
+true. `tests/test_harness_limits.py` says so in its docstring.
 
 Use `@pytest.mark.xfail(strict=True)` when the assertion is what you *want* to be true, so the day
 the harness fixes it the suite fails loudly rather than staying quietly wrong.

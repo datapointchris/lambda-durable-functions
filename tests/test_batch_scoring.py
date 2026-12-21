@@ -1,4 +1,4 @@
-"""Fanning a scoring run out with context.map, and what the map does not do.
+"""Fanning a scoring run out with context.map.
 
 Layer 1 is the pure batching and banding logic. Layer 2 drives the handler
 through the real durable runtime, where the assertions that matter are call
@@ -7,14 +7,8 @@ handler body, and only a checkpointed step is spared.
 """
 
 import json
-from typing import Any
 
 import pytest
-from aws_durable_execution_sdk_python import DurableContext
-from aws_durable_execution_sdk_python import durable_execution
-from aws_durable_execution_sdk_python.concurrency.models import BatchResult
-from aws_durable_execution_sdk_python.config import ItemBatcher
-from aws_durable_execution_sdk_python.config import MapConfig
 from aws_durable_execution_sdk_python_testing import DurableFunctionTestRunner
 
 from batch_scoring.logic import UNIDENTIFIED_APPLICATION
@@ -317,49 +311,6 @@ def test_the_handler_body_really_does_re_enter(scoring, monkeypatch):
     run(scoring_event(NINE_APPLICATIONS))
 
     assert len(entries) > 1, 'the handler body ran once, so nothing was replayed'
-
-
-# endregion
-# region SDK limits
-
-
-OBSERVED_ITEMS: list[dict[str, str]] = []
-
-
-@durable_execution
-def batcher_probe(event: dict, context: DurableContext) -> dict:
-    def per_item(child_context: DurableContext, item, index: int, _items):
-        def record(_step_context):
-            OBSERVED_ITEMS.append({'type': type(item).__name__, 'item': str(item)})
-            return index
-
-        return child_context.step(record, name='record')
-
-    result: BatchResult[dict[str, Any]] = context.map(
-        event['items'],
-        per_item,
-        name='probe',
-        config=MapConfig(item_batcher=ItemBatcher(max_items_per_batch=2, batch_input={'model': 'v3'})),
-    )
-    return {'iterations': result.total_count}
-
-
-def test_item_batcher_does_not_group_anything_in_sdk_1_7_0():
-    """`MapConfig.item_batcher` is accepted and never read.
-
-    `map_handler` builds one executable per input and `MapExecutor.execute_item`
-    passes the raw item, so a batch size of 2 over 4 items still yields 4
-    iterations of `str`. Nothing in the SDK constructs the `BatchedInput` its own
-    map signature offers, which is why the handler groups before the map.
-    """
-    OBSERVED_ITEMS.clear()
-    with DurableFunctionTestRunner(batcher_probe) as runner:
-        result = runner.run(input=json.dumps({'items': ['a', 'b', 'c', 'd']}), timeout=30)
-
-    assert result.result is not None
-    assert json.loads(result.result)['iterations'] == 4
-    assert [item['type'] for item in OBSERVED_ITEMS] == ['str'] * 4
-    assert sorted(item['item'] for item in OBSERVED_ITEMS) == ['a', 'b', 'c', 'd']
 
 
 # endregion

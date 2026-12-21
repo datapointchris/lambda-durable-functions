@@ -130,21 +130,7 @@ def test_the_endpoint_is_called_once_per_batch_not_once_per_application(scoring)
     offers. `ItemBatcher(max_items_per_batch=2)` over four strings still yields four iterations,
     each receiving a `str`. Group the inputs yourself before they reach the map.
 
-The repository pins that as an executable test so it flips green if the SDK ever wires it up:
-
-```python
-def test_item_batcher_does_not_group_anything_in_sdk_1_7_0():
-    OBSERVED_ITEMS.clear()
-    with DurableFunctionTestRunner(batcher_probe) as runner:
-        result = runner.run(input=json.dumps({'items': ['a', 'b', 'c', 'd']}), timeout=30)
-
-    assert result.result is not None
-    assert json.loads(result.result)['iterations'] == 4
-    assert [item['type'] for item in OBSERVED_ITEMS] == ['str'] * 4
-    assert sorted(item['item'] for item in OBSERVED_ITEMS) == ['a', 'b', 'c', 'd']
-```
-
-The grouping therefore lives in `src/batch_scoring/logic.py`, where it is a pure function with its
+Re-measure it when the SDK pin moves. The grouping therefore lives in `src/batch_scoring/logic.py`, where it is a pure function with its
 own tests:
 
 ```python
