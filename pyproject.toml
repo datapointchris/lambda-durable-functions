@@ -19,8 +19,8 @@ dev = [
     # The version pre-commit and CI run. A newer ruff formats Markdown code
     # blocks, and the docs quote SDK source verbatim in some of them.
     "ruff==0.17.1",
-    "basedpyright",
-    "mypy",
+    "basedpyright>=1.0.0",
+    "mypy>=1.10.0",
 ]
 
 [build-system]

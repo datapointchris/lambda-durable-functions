@@ -210,11 +210,11 @@ dev = [
 requires-dist = [
     { name = "aws-durable-execution-sdk-python", specifier = ">=1.7.0" },
     { name = "aws-durable-execution-sdk-python-testing", marker = "extra == 'dev'", specifier = ">=1.2.1" },
-    { name = "basedpyright", marker = "extra == 'dev'" },
+    { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.0.0" },
     { name = "boto3", specifier = ">=1.35" },
     { name = "cattrs", marker = "extra == 'cattrs'", specifier = ">=24" },
     { name = "cattrs", marker = "extra == 'dev'", specifier = ">=24" },
-    { name = "mypy", marker = "extra == 'dev'" },
+    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.1" },
 ]
