@@ -101,6 +101,11 @@ ignore_missing_imports = true
 check_untyped_defs = true
 warn_return_any = false
 
+# Installed, and shipping no types.
+[[tool.mypy.overrides]]
+module = ["boto3.*"]
+ignore_missing_imports = true
+
 [tool.codespell]
 check-filenames = true
 # The SDK's own enum member and wire value.
