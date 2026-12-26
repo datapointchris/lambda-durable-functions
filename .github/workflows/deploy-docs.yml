@@ -9,28 +9,19 @@ on:
       - .github/workflows/deploy-docs.yml
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-docs
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-        with:
-          version: "0.12.24"
-          enable-cache: true
-
-      # The docs hub pulls this artifact and rsyncs it to
+    uses: datapointchris/reusable-workflows/.github/workflows/docs-deploy.yml@v1
+    with:
+      # The docs hub pulls the `site` artifact and rsyncs it to
       # /var/www/docs/lambda-durable-functions/. See the docs-lxc README,
       # "Adding a Repo to the Hub".
-      - run: uv run --with mkdocs --with mkdocs-material mkdocs build --strict
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site
-          path: site/
-          retention-days: 7
+      deploy-target: artifact
+      build-command: uv run --with mkdocs --with mkdocs-material mkdocs build --strict
