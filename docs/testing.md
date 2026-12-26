@@ -425,14 +425,14 @@ def payload(result) -> dict:
     return json.loads(result.result)
 ```
 
-The mirror image, for asserting on a failure:
+A failed execution is asserted by the class name of the error the handler raised. `error.type`
+carries that name. `error.message` is prose, and rewording it would fail the test with nothing
+wrong:
 
 ```python
-def failure_message(result) -> str:
-    """The error text of an execution that did not return."""
-    assert result.result is None, 'execution succeeded'
-    assert result.error is not None and result.error.message is not None
-    return result.error.message
+assert result.result is None
+assert result.error is not None
+assert result.error.type == 'ScoringRunAborted'
 ```
 
 ### `operations` is the orchestration assertion

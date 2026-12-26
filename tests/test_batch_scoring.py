@@ -48,13 +48,6 @@ def payload(result) -> dict:
     return json.loads(result.result)
 
 
-def failure_message(result) -> str:
-    """The error text of an execution that did not return."""
-    assert result.result is None, 'execution succeeded'
-    assert result.error is not None and result.error.message is not None
-    return result.error.message
-
-
 def complete_row(application_id: str) -> dict:
     return {'applicationId': application_id, **COMPLETE_FEATURES}
 
@@ -219,24 +212,17 @@ def test_a_lost_batch_is_reported_by_message_on_the_batch_result(scoring):
     assert 'ValidationError' in failures[0]
 
 
-def test_a_run_that_loses_more_batches_than_the_tolerance_is_aborted(scoring):
+def test_a_run_that_loses_more_batches_than_the_tolerance_aborts_and_publishes_no_summary(scoring):
+    """The scores a surviving batch wrote are real. A summary would claim the night finished."""
     s3, endpoint = scoring
     seed_features(s3, NINE_APPLICATIONS)
     endpoint.permanent.update({'APP-0060': 'ValidationError', 'APP-0090': 'ValidationError'})
 
     result = run(scoring_event(NINE_APPLICATIONS))
 
-    assert '2 of 3 batches failed' in failure_message(result)
-
-
-def test_an_aborted_run_keeps_its_partial_scores_but_publishes_no_summary(scoring):
-    """The scores a surviving batch wrote are real. A summary would claim the night finished."""
-    s3, endpoint = scoring
-    seed_features(s3, NINE_APPLICATIONS)
-    endpoint.permanent.update({'APP-0060': 'ValidationError', 'APP-0090': 'ValidationError'})
-
-    run(scoring_event(NINE_APPLICATIONS))
-
+    assert result.result is None
+    assert result.error is not None
+    assert result.error.type == 'ScoringRunAborted'
     assert 'scores/run-2026-08-19/batch-0000.jsonl' in s3.objects
     assert SUMMARY_KEY not in s3.objects
 
