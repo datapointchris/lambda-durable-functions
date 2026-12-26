@@ -40,7 +40,13 @@ require_function_name() {
 
 require_artifact() {
   [[ -f "$ARTIFACT" ]] || {
-    echo "artifact not found: $ARTIFACT" >&2
+    cat >&2 <<EOF
+artifact not found: $ARTIFACT
+deploy.sh uploads a Lambda zip from that path. Build function.zip with the
+README's "Starting from scratch" steps, which end with:
+  uv run python -m zipfile -c function.zip dist/lambda/*
+or set ARTIFACT to a zip that already exists.
+EOF
     exit 1
   }
 }
@@ -75,6 +81,7 @@ case "${1:-}" in
     usage
     ;;
   *)
+    [[ -z "${1:-}" ]] || echo "unknown command: '$1'" >&2
     usage
     exit 1
     ;;
