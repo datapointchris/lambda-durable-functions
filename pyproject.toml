@@ -102,7 +102,7 @@ warn_return_any = false
 
 # Installed, and shipping no types.
 [[tool.mypy.overrides]]
-module = ["boto3.*"]
+module = ["boto3.*", "botocore.*"]
 ignore_missing_imports = true
 
 [tool.codespell]

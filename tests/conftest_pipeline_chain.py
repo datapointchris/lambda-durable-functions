@@ -41,6 +41,7 @@ from aws_durable_execution_sdk_python.lambda_service import OperationUpdate  # n
 from aws_durable_execution_sdk_python.serdes import DEFAULT_JSON_SERDES  # noqa: E402
 from aws_durable_execution_sdk_python.serdes import SerDesContext  # noqa: E402
 from aws_durable_execution_sdk_python_testing.checkpoint.transformer import OperationTransformer  # noqa: E402
+from botocore.exceptions import ClientError  # noqa: E402
 
 from pipeline_chain import handler as handler_module  # noqa: E402
 
@@ -61,12 +62,29 @@ INVENTORY_ITEMS = [
 ]
 
 
-class ThrottlingException(Exception):
-    """Named to match the botocore error `is_transient` recognizes."""
+def aws_error(code: str, message: str, operation: str) -> ClientError:
+    """What boto3 raises when a service refuses a call.
+
+    Every refusal is the one `ClientError` class, with the service's error code
+    in the response, so a fake raises the same shape rather than a class named
+    for the code.
+    """
+    return ClientError({'Error': {'Code': code, 'Message': message}}, operation)
 
 
-class SchemaMismatch(Exception):
-    """A source failure that repeating cannot fix."""
+def throttled_query() -> ClientError:
+    """DynamoDB refusing this attempt. A later attempt can succeed."""
+    return aws_error('ThrottlingException', 'Rate of requests exceeds the allowed throughput.', 'Query')
+
+
+def invalid_query(message: str) -> ClientError:
+    """DynamoDB refusing the request itself. Every attempt fails the same way."""
+    return aws_error('ValidationException', message, 'Query')
+
+
+def invalid_statement(message: str) -> ClientError:
+    """The Aurora Data API refusing the statement itself."""
+    return aws_error('BadRequestException', message, 'ExecuteStatement')
 
 
 class ConcurrencyProbe:

@@ -440,16 +440,30 @@ exponential backoff to a 60s cap, full jitter, and a retryable-error pattern of 
 every exception. A permanently poisoned branch therefore holds the whole batch open for minutes
 before it can count as a failure.
 
-`src/pipeline_chain/handler.py` classifies instead:
+`src/pipeline_chain/handler.py` classifies instead. boto3 raises every service refusal as one
+`ClientError` class, so the classifier reads the error code from the response rather than the
+exception's class name:
 
 ```python
+def failure_name(error: Exception) -> str:
+    """The AWS error code of a `ClientError`, or the class name of anything else.
+
+    boto3 raises every service refusal as `ClientError` and carries the code,
+    such as `ThrottlingException`, in the response. The class name alone would
+    read `ClientError` for a throttle and a permission failure alike.
+    """
+    if isinstance(error, ClientError):
+        return error.response.get('Error', {}).get('Code', type(error).__name__)
+    return type(error).__name__
+
+
 def retry_transient_source(error: Exception, attempt: int) -> RetryDecision:
     """Retry a source that refused the attempt; give up on anything else.
 
     Failing fast on a permanent error is what gets the other two datasets loaded
     tonight, because the parallel operation tolerates one dead branch.
     """
-    if attempt >= EXTRACT_MAX_ATTEMPTS or not is_transient(type(error).__name__):
+    if attempt >= EXTRACT_MAX_ATTEMPTS or not is_transient(failure_name(error)):
         return RetryDecision.no_retry()
     return RetryDecision.retry(Duration.from_seconds(EXTRACT_RETRY_DELAY_SECONDS))
 

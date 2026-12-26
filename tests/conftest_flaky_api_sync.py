@@ -97,12 +97,26 @@ class FakePartnerBillingApi:
 
 
 class FakeDynamoDb:
+    """BatchWriteItem, including the partial acceptance a throttled table returns.
+
+    Under throttling DynamoDB accepts part of a batch and hands the rest back
+    under `UnprocessedItems`, keyed by table, in the request shape it was sent.
+    `unprocessed_per_call[n]` is how many requests call n refuses, taken from
+    the end of what it was sent. Calls past the end of the list accept everything.
+    """
+
     def __init__(self) -> None:
         self.batches: list[dict] = []
+        self.unprocessed_per_call: list[int] = []
 
     def batch_write_item(self, **kwargs) -> dict:
+        call = len(self.batches)
         self.batches.append(kwargs)
-        return {'UnprocessedItems': {}}
+        refused = self.unprocessed_per_call[call] if call < len(self.unprocessed_per_call) else 0
+        if refused == 0:
+            return {'UnprocessedItems': {}}
+        unprocessed = {table: requests[-refused:] for table, requests in kwargs['RequestItems'].items()}
+        return {'UnprocessedItems': unprocessed}
 
 
 def install_partner_fakes(monkeypatch) -> tuple[FakePartnerBillingApi, FakeDynamoDb]:

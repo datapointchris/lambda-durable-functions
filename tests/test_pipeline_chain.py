@@ -12,11 +12,12 @@ from aws_durable_execution_sdk_python_testing import DurableFunctionTestRunner
 
 from conftest_pipeline_chain import RUN_DATE
 from conftest_pipeline_chain import RecordingInvokeProcessor
-from conftest_pipeline_chain import SchemaMismatch
 from conftest_pipeline_chain import Sources
-from conftest_pipeline_chain import ThrottlingException
+from conftest_pipeline_chain import invalid_query
+from conftest_pipeline_chain import invalid_statement
 from conftest_pipeline_chain import register_load_function
 from conftest_pipeline_chain import swap_sources
+from conftest_pipeline_chain import throttled_query
 from pipeline_chain import handler as handler_module
 from pipeline_chain.logic import DATASETS
 from pipeline_chain.logic import build_load_payload
@@ -75,9 +76,9 @@ def test_the_payload_totals_the_rows_every_branch_staged():
     assert build_load_payload(RUN_DATE, extracts, DATASETS)['rowCount'] == 5
 
 
-def test_a_throttle_is_transient_and_a_schema_mismatch_is_not():
+def test_a_throttle_is_transient_and_a_validation_error_is_not():
     assert is_transient('ThrottlingException')
-    assert not is_transient('SchemaMismatch')
+    assert not is_transient('ValidationException')
 
 
 def test_the_staging_key_partitions_by_dataset_and_run_date():
@@ -153,7 +154,7 @@ def test_max_concurrency_holds_the_third_extract_back(sources: Sources):
 
 @pytest.mark.usefixtures('handoff')
 def test_a_throttled_source_is_retried_inside_its_own_branch(sources: Sources):
-    sources.dynamodb.failures.pending = [ThrottlingException('slow down')]
+    sources.dynamodb.failures.pending = [throttled_query()]
 
     result = payload(run())
 
@@ -163,7 +164,7 @@ def test_a_throttled_source_is_retried_inside_its_own_branch(sources: Sources):
 
 @pytest.mark.usefixtures('handoff')
 def test_a_permanent_source_failure_is_not_retried(sources: Sources):
-    sources.dynamodb.failures.pending = [SchemaMismatch('snapshot_date is now a number')]
+    sources.dynamodb.failures.pending = [invalid_query('snapshot_date is now a number')]
 
     run()
 
@@ -172,7 +173,7 @@ def test_a_permanent_source_failure_is_not_retried(sources: Sources):
 
 @pytest.mark.usefixtures('handoff')
 def test_one_dead_source_is_tolerated_and_the_load_runs_in_partial_mode(sources: Sources):
-    sources.dynamodb.failures.pending = [SchemaMismatch('snapshot_date is now a number')]
+    sources.dynamodb.failures.pending = [invalid_query('snapshot_date is now a number')]
 
     result = payload(run())
 
@@ -193,8 +194,8 @@ def test_the_handoff_names_the_load_function_and_carries_the_staged_keys(sources
 
 def test_two_dead_sources_exceed_the_tolerance_and_nothing_is_handed_off(sources: Sources, handoff: RecordingInvokeProcessor):
     """The batch reports the breach rather than raising, so the handler acts on it."""
-    sources.dynamodb.failures.pending = [SchemaMismatch('snapshot_date is now a number')]
-    sources.rds.failures.pending = [SchemaMismatch('total_cents was dropped')]
+    sources.dynamodb.failures.pending = [invalid_query('snapshot_date is now a number')]
+    sources.rds.failures.pending = [invalid_statement('total_cents was dropped')]
 
     result = payload(run())
 
@@ -205,7 +206,7 @@ def test_two_dead_sources_exceed_the_tolerance_and_nothing_is_handed_off(sources
 @pytest.mark.usefixtures('handoff')
 def test_each_source_is_read_exactly_once_despite_the_replay(sources: Sources):
     """A second read means a side effect escaped its step."""
-    sources.dynamodb.failures.pending = [ThrottlingException('slow down')]
+    sources.dynamodb.failures.pending = [throttled_query()]
 
     run()
 
@@ -215,7 +216,7 @@ def test_each_source_is_read_exactly_once_despite_the_replay(sources: Sources):
 
 @pytest.mark.usefixtures('handoff')
 def test_every_dataset_is_staged_exactly_once(sources: Sources):
-    sources.dynamodb.failures.pending = [ThrottlingException('slow down')]
+    sources.dynamodb.failures.pending = [throttled_query()]
 
     run()
 
@@ -233,7 +234,7 @@ def test_the_handler_body_really_does_re_enter(sources: Sources, monkeypatch):
         return original(event)
 
     monkeypatch.setattr(handler_module, 'run_date_from_event', counting)
-    sources.dynamodb.failures.pending = [ThrottlingException('slow down')]
+    sources.dynamodb.failures.pending = [throttled_query()]
 
     run()
 
