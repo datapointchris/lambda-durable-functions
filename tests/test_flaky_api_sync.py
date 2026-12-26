@@ -135,6 +135,21 @@ def test_a_partner_record_becomes_a_typed_dynamodb_put_request():
     }
 
 
+def test_a_batch_the_table_partly_refuses_is_resent_and_counted_once_written(partner):
+    """BatchWriteItem refuses under throttling by returning UnprocessedItems, not by raising."""
+    _api, dynamo = partner
+    dynamo.unprocessed_per_call = [2]
+
+    written = handler_module.write_subscribers(SUBSCRIBERS)
+
+    sent = [batch['RequestItems']['test-subscribers'] for batch in dynamo.batches]
+    assert sent == [
+        [to_write_request(record) for record in SUBSCRIBERS],
+        [to_write_request(record) for record in SUBSCRIBERS[1:]],
+    ]
+    assert written == len(SUBSCRIBERS)
+
+
 def test_the_adapter_stops_polling_a_ready_export():
     decide = handler_module.build_export_poll_strategy()
 

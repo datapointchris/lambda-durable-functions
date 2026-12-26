@@ -20,6 +20,7 @@ tests/conftest_flaky_api_sync.py.
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -46,6 +47,8 @@ from flaky_api_sync.logic import DownloadUrlExpired
 from flaky_api_sync.logic import PartnerApiError
 from flaky_api_sync.logic import RetryLimits
 from flaky_api_sync.logic import RetryPlan
+from flaky_api_sync.logic import SubscriberWriteIncomplete
+from flaky_api_sync.logic import backoff_delay_seconds
 from flaky_api_sync.logic import chunked
 from flaky_api_sync.logic import export_is_running
 from flaky_api_sync.logic import is_url_expiry_status
@@ -60,6 +63,9 @@ SUBSCRIBER_TABLE = os.environ['SUBSCRIBER_TABLE']
 
 HTTP_TIMEOUT_SECONDS = 10
 WRITE_BATCH_SIZE = 25
+WRITE_MAX_ATTEMPTS = 5
+WRITE_BASE_DELAY_SECONDS = 1
+WRITE_MAX_DELAY_SECONDS = 8
 
 REQUEST_MAX_ATTEMPTS = 5
 REQUEST_BASE_DELAY_SECONDS = 2
@@ -178,11 +184,27 @@ def build_export_poll_strategy() -> Callable[[dict, int], WaitForConditionDecisi
 
 
 def write_subscribers(records: list[dict]) -> int:
-    """Upsert the export into DynamoDB, batched to the BatchWriteItem limit."""
+    """Upsert the export into DynamoDB, batched to the BatchWriteItem limit.
+
+    A throttled table accepts part of a batch and returns the rest under
+    `UnprocessedItems` without raising. Those requests are resent with doubling
+    backoff, and only accepted requests are counted. Any still refused after
+    `WRITE_MAX_ATTEMPTS` calls fail the step with `SubscriberWriteIncomplete`.
+    """
     written = 0
     for batch in chunked(records, WRITE_BATCH_SIZE):
-        dynamodb_client.batch_write_item(RequestItems={SUBSCRIBER_TABLE: [to_write_request(record) for record in batch]})
-        written += len(batch)
+        pending = [to_write_request(record) for record in batch]
+        for attempt in range(1, WRITE_MAX_ATTEMPTS + 1):
+            response = dynamodb_client.batch_write_item(RequestItems={SUBSCRIBER_TABLE: pending})
+            unprocessed = response.get('UnprocessedItems', {}).get(SUBSCRIBER_TABLE, [])
+            written += len(pending) - len(unprocessed)
+            pending = unprocessed
+            if not pending:
+                break
+            if attempt < WRITE_MAX_ATTEMPTS:
+                time.sleep(backoff_delay_seconds(attempt, WRITE_BASE_DELAY_SECONDS, WRITE_MAX_DELAY_SECONDS))
+        if pending:
+            raise SubscriberWriteIncomplete(written, len(records) - written)
     return written
 
 

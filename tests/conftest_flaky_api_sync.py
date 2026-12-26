@@ -137,4 +137,5 @@ def install_partner_fakes(monkeypatch) -> tuple[FakePartnerBillingApi, FakeDynam
     monkeypatch.setattr(handler_module, 'DOWNLOAD_MAX_ATTEMPTS', 2)
     monkeypatch.setattr(handler_module, 'DOWNLOAD_BASE_DELAY_SECONDS', 1)
     monkeypatch.setattr(handler_module, 'DOWNLOAD_MAX_DELAY_SECONDS', 1)
+    monkeypatch.setattr(handler_module, 'WRITE_BASE_DELAY_SECONDS', 0)
     return api, dynamo

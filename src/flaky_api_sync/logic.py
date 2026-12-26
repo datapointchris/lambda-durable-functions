@@ -36,6 +36,20 @@ class DownloadUrlExpired(PartnerApiError):
         super().__init__(status_code, 'signed download url rejected')
 
 
+class SubscriberWriteIncomplete(Exception):
+    """DynamoDB still refused part of the export after every resend.
+
+    Reporting the sync as done would claim records that were never stored, so
+    the execution fails instead. Every write is an idempotent upsert, so running
+    the sync again is safe.
+    """
+
+    def __init__(self, written: int, unwritten: int) -> None:
+        super().__init__(f'{unwritten} subscriber record(s) not written after every resend; {written} written')
+        self.written = written
+        self.unwritten = unwritten
+
+
 @dataclass(frozen=True)
 class RetryLimits:
     """The budget a retry decision is allowed to spend."""
