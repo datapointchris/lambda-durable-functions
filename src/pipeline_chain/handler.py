@@ -123,13 +123,21 @@ def list_clickstream_keys(run_date: str) -> list[str]:
 
 
 def read_snapshot_table(table: str, run_date: str) -> list[dict]:
-    """One day of rows from a DynamoDB table keyed on the snapshot date."""
-    response = dynamodb_client.query(
+    """One day of rows from a DynamoDB table keyed on the snapshot date.
+
+    A Query returns at most 1 MB and marks the rest with `LastEvaluatedKey`.
+    The load treats this extract as the whole day, so every page is read.
+    """
+    items: list[dict] = []
+    paginator = dynamodb_client.get_paginator('query')
+    pages = paginator.paginate(
         TableName=table,
         KeyConditionExpression='snapshot_date = :run_date',
         ExpressionAttributeValues={':run_date': {'S': run_date}},
     )
-    return response.get('Items', [])
+    for page in pages:
+        items.extend(page.get('Items', []))
+    return items
 
 
 def stage_records(key: str, records: Sequence[object]) -> None:

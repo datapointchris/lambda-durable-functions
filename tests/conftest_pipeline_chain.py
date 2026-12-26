@@ -176,21 +176,30 @@ class FakeRdsData:
 
 
 class FakeDynamoDb:
-    """Stands in for the inventory snapshot table."""
+    """Stands in for the inventory snapshot table.
+
+    A real Query stops at 1 MB and returns the rest on later pages. This table
+    returns `page_size` items to a page, one by default, so every read crosses
+    more than one page. `queries` records one entry for each paginated read.
+    """
 
     def __init__(self, probe: ConcurrencyProbe) -> None:
         self.probe = probe
         self.items = list(INVENTORY_ITEMS)
+        self.page_size = 1
         self.failures = FailureSchedule()
         self.queries: list[dict] = []
         self._lock = threading.Lock()
 
-    def query(self, **kwargs) -> dict:
+    def get_paginator(self, _operation: str) -> 'FakeDynamoDb':
+        return self
+
+    def paginate(self, **kwargs) -> list[dict]:
         with self.probe.in_flight():
             with self._lock:
                 self.queries.append(kwargs)
             self.failures.raise_if_due()
-            return {'Items': self.items}
+            return [{'Items': self.items[start : start + self.page_size]} for start in range(0, len(self.items), self.page_size)]
 
 
 class Sources:
