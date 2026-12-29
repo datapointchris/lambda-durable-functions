@@ -26,21 +26,16 @@ Deployment, Terraform, versions and aliases, and the S3 trigger wiring are in th
 [Lambda Durable Functions deployment guide](https://docs.ichrisbirch.com/aws/lambda-durable-functions/).
 This site covers the SDK and the code; that one covers getting it into an account.
 
-## Seven worked examples
+## The worked examples
 
-Each is a complete, tested Lambda in the conventional shape — module-scope clients, module-scope
-configuration, `lambda_handler(event, context)` at module level. None of them restructures the
-handler to be testable.
+Each package under `src/` is one example, and `ls src` lists them. Each is a complete, tested
+Lambda in the conventional shape — module-scope clients, module-scope configuration,
+`lambda_handler(event, context)` at module level. None of them restructures the handler to be
+testable.
 
-| Example | Demonstrates |
-| --- | --- |
-| `landing_zone` | `wait_for_condition` settle polling, a dataclass that needs a custom `SerDes`, leader election across many triggers |
-| `order_saga` | `AT_MOST_ONCE_PER_RETRY` vs the default, `run_in_child_context` as a failure unit, compensation |
-| `batch_scoring` | `context.map`, `max_concurrency`, `CompletionConfig` failure tolerance, reading `BatchResult` |
-| `approval_gate` | `wait_for_callback`, callback timeout and heartbeat, approve / reject / lapse |
-| `flaky_api_sync` | Custom `retry_strategy`, retryable versus permanent errors, `with_retry`, backoff with jitter |
-| `pipeline_chain` | `context.parallel`, `ParallelBranch`, `context.invoke`, nested operation history |
-| `nested_payloads` | A nested `StrEnum` dataclass through a checkpoint and through S3 — hand-written `to_dict` and `from_dict` in `minimal.py`, the general codec beside it, and a `cattrs` variant |
+The README's
+[table of examples](https://github.com/datapointchris/lambda-durable-functions#each-example-is-a-complete-lambda-tested-without-restructuring-it)
+says what each one demonstrates.
 
 ## The shortest useful summary
 

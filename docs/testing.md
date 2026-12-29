@@ -82,10 +82,10 @@ def test_a_replayed_step_returns_its_checkpoint_rather_than_re_running(clients):
 
 !!! danger "A once-only assertion passes for the wrong reason when no replay happened"
 
-    `assert len(glue.job_runs) == 1` is also true of an execution that never suspended. Six of
-    the seven examples therefore carry a guard test that proves the body re-entered. Without it
-    the whole replay section is decoration. `nested_payloads` carries none. Its handlers call
-    only `context.step` and never wait, so its once-only assertions in
+    `assert len(glue.job_runs) == 1` is also true of an execution that never suspended. Every
+    example but `nested_payloads` therefore carries a guard test that proves the body
+    re-entered. Without it the whole replay section is decoration. `nested_payloads` carries
+    none. Its handlers call only `context.step` and never wait, so its once-only assertions in
     `tests/test_nested_payloads.py` and `tests/test_minimal_payloads.py` prove nothing about
     replay. The guard is
     [described in full below](#the-guard-test-is-what-makes-a-once-only-assertion-mean-anything).
@@ -367,7 +367,7 @@ about the handler is aware of any of it.
 
 ### A fixture in a non-`conftest` module is invisible to pytest
 
-Each example here has its own fakes, and putting five examples' fakes in one `conftest.py` would
+Each example here has its own fakes, and putting every example's fakes in one `conftest.py` would
 make every test file import every fake. The obvious fix — `tests/conftest_order_saga.py` with the
 fixtures in it — does not work: **pytest resolves fixtures from `conftest.py` files and from the
 test module's own namespace, and nowhere else.** Importing the fixture function by name to fix that

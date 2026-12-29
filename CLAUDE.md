@@ -5,7 +5,7 @@ expensive mistakes names the five that fail late or raise nothing.
 
 ## This is a reference, read as a guide
 
-Seven worked examples, each a complete tested Lambda. Nothing here is imported by anything else,
+One worked example per package under `src/`, each a complete tested Lambda. Nothing here is imported by anything else,
 and it imports nothing of its own. Code that needs a durable function elsewhere is written by
 reading this, not by depending on it.
 
