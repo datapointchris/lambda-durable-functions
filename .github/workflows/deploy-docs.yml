@@ -27,7 +27,7 @@ jobs:
     uses: datapointchris/reusable-workflows/.github/workflows/static-site-release.yml@v1
     permissions:
       contents: write # the docs/v tag on the released commit
-      id-token: write # the keyless signature on the manifests
+      id-token: write # the shared workflow's keyless signature on the manifests
       packages: write # the image and the manifests on ghcr.io
     with:
       registry-path: ghcr.io/datapointchris/lambda-durable-functions/docs
@@ -38,3 +38,46 @@ jobs:
       # MkDocs is not a dependency of the examples, so the build adds it for
       # this run alone.
       build-command: uv run --with mkdocs --with mkdocs-material mkdocs build --strict
+
+  # The docs host trusts only this job's signature. Its certificate names this
+  # file on main, which no run on another branch can claim. The shared
+  # workflow's signature names the shared file, which any caller's branch can
+  # claim. The release tags the version that this job signs. Until this job
+  # ends, the docs host keeps its last verified release.
+  sign:
+    needs: release
+    if: needs.release.outputs.manifests != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # this file's keyless signature on the manifests
+      packages: write # the signature beside the manifests on ghcr.io
+    steps:
+      - name: Install cosign
+        env:
+          COSIGN_VERSION: 3.1.7
+          COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION/cosign-linux-amd64"
+          echo "$COSIGN_SHA256  $RUNNER_TEMP/bin/cosign" | sha256sum -c --quiet -
+          chmod 755 "$RUNNER_TEMP/bin/cosign"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # A re-run keeps a signature of this workflow that already verifies.
+      - name: Sign the manifests as this workflow on main
+        env:
+          MANIFESTS: ${{ needs.release.outputs.manifests }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          verify=(cosign verify --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$MANIFESTS")
+          if "${verify[@]}" > /dev/null 2>&1; then
+            echo "$MANIFESTS already carries this workflow's signature"
+          else
+            cosign sign --yes "$MANIFESTS"
+            "${verify[@]}" > /dev/null
+          fi
+          echo "Signed \`$MANIFESTS\` keylessly, as \`$GITHUB_WORKFLOW_REF\`" >> "$GITHUB_STEP_SUMMARY"
