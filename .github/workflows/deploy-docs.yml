@@ -1,5 +1,10 @@
 name: Deploy Docs
 
+# Releases the MkDocs site as an image that serves it under
+# /lambda-durable-functions/ on the docs host, and as the manifests that deploy
+# it. The release tags each commit it releases docs/v1.<n>.0. Nothing publishes
+# to GitHub Pages.
+
 on:
   push:
     branches: [main]
@@ -9,19 +14,27 @@ on:
       - .github/workflows/deploy-docs.yml
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
+# A release that is canceled can stop between its push and its tag, so a newer
+# push waits for the running one.
 concurrency:
   group: deploy-docs
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build:
-    uses: datapointchris/reusable-workflows/.github/workflows/docs-deploy.yml@v1
+  release:
+    uses: datapointchris/reusable-workflows/.github/workflows/static-site-release.yml@v1
+    permissions:
+      contents: write # the docs/v tag on the released commit
+      id-token: write # the keyless signature on the manifests
+      packages: write # the image and the manifests on ghcr.io
     with:
-      # The docs hub pulls the `site` artifact and rsyncs it to
-      # /var/www/docs/lambda-durable-functions/. See the docs-lxc README,
-      # "Adding a Repo to the Hub".
-      deploy-target: artifact
+      registry-path: ghcr.io/datapointchris/lambda-durable-functions/docs
+      prefix: /lambda-durable-functions/
+      tag-prefix: docs/
+      # The account the docs host runs every docs site as.
+      run-as-user: 10056
+      # MkDocs is not a dependency of the examples, so the build adds it for
+      # this run alone.
       build-command: uv run --with mkdocs --with mkdocs-material mkdocs build --strict
